@@ -1,8 +1,7 @@
 # CoS shorthand (portable)
 
 A single intake door so Matt can ask any surface to run Chief-of-Staff
-workflow against any project. Origin: shipit's `CoS:` route, generalized
-for spindle and other repos.
+workflow against any project.
 
 ## Invocation
 
@@ -14,8 +13,8 @@ Examples:
 
 ```text
 CoS: spindle continue M1
-CoS: shipit full status
 CoS: golden-agents progress the ready queue
+CoS: superpowers-plus update the skill index
 ```
 
 If the project is already the session's only mounted repo, the project token
@@ -43,17 +42,24 @@ unless the project's placement rules name one.
 6. **Escalate to Matt** only for authority, spend, credentials, or a change to
    sealed acceptance criteria.
 
+## Public / private boundary
+
+**Never reference a private repository from a public one.** No links, clone
+URLs, badge targets, submodule pointers, or "see also" paths that name a
+private repo. Keep private engagement names and private URLs out of public
+trees. Project-local placement rules that mention a private codebase belong
+only inside that private repository.
+
 ## Surface placement
 
 | Surface | Default CoS behavior |
 | --- | --- |
 | **Codex** | Full coordinator. Dispatch workers and publish when the project allows. |
-| **Claude Code** | Full coordinator when the project ships a CoS skill or `shipit-chief-of-staff` agent. |
-| **Cursor** | Recovery and historical receipts by default for **shipit**. For shipit `CoS:`, return one handoff to the qualified Codex coordinator; do not take over in-flight shipit workers. For other projects that carry `docs/cos/operating.md` (or this file), Cursor may run CoS in-session. |
-| **Grok Build** | Same as Cursor for non-shipit projects: run CoS in-session when the repo documents it. |
+| **Claude Code** | Full coordinator when the project ships a CoS skill or named coordinator agent. |
+| **Cursor** | Run CoS in-session when this kit (or `docs/cos/operating.md`) is present, unless the *same* repository's local rules say otherwise. |
+| **Grok Build** | Same as Cursor when the repo documents CoS. |
 
-Project-local rules always win. Shipit's fleet plan keeps Cursor dispatch
-retired for shipit engineering.
+Project-local rules always win over this table.
 
 ## Minimum project kit
 
@@ -65,12 +71,11 @@ A repo is CoS-ready when it has:
 | A current milestone or task packet with binary acceptance criteria | What "done" means |
 | Ordinary git branch/PR rules | How workers publish |
 
-Optional: a harness skill that triggers on the `CoS:` prefix (shipit already
-has `skills/chief-of-staff/SKILL.md`).
+Optional: a harness skill that triggers on the `CoS:` prefix.
 
 ## Spin-off status
 
 This file is the portable contract seed. Install by copying into a project's
 `docs/cos/` and, where the harness supports it, a `CoS:` skill that points
-here. Do not fork shipit's full supervised-operator toolchain unless the
-project needs it.
+here. Do not pull in another project's private toolchain or link private
+repos from a public tree.
