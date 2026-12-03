@@ -118,10 +118,11 @@ type RepoState struct {
 	// content is already upstream and the branch is stale, not diverged.
 	// Computed lazily (only once Decide would otherwise classify the branch as
 	// diverged) since it costs an extra `git diff` call. Feature branches only.
-	SubsumedByRemote bool
-	HasOrigin        bool
-	HasUpstream      bool   // true if a remote named "upstream" is configured
-	TrackingRemote   string // the remote that CurrentBranch is configured to track ("origin", "upstream", etc.)
+	SubsumedByRemote   bool
+	LinkedWorktreeMain string // primary checkout for a linked worktree; empty for main or unknown
+	HasOrigin          bool
+	HasUpstream        bool   // true if a remote named "upstream" is configured
+	TrackingRemote     string // the remote that CurrentBranch is configured to track ("origin", "upstream", etc.)
 	// FetchErr is set only when FetchKind == FetchKindTransientGaveUp — it
 	// carries the wrapped git error so decide.go can surface it as FailReason.
 	FetchErr error

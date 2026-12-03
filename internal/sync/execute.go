@@ -26,7 +26,7 @@ func isUntrackedConflictError(err error) bool {
 // shellQuotePath wraps a path in single quotes so it is safe to paste into
 // a POSIX shell, even when the path contains spaces, `$`, backticks, `;`,
 // `*`, or other metacharacters. Single-quote literals are escaped via the
-// standard `'\''` close-reopen sequence.
+// standard close-quote, escaped-quote, reopen-quote sequence.
 //
 // Repos discovered by the walk should never contain such characters in
 // practice — but rendering paths into copy/pasteable command suggestions
@@ -271,17 +271,65 @@ func renameManualSteps(state RepoState) []string {
 // explicitly, same boundary as every other destructive step this tool
 // surfaces but never executes itself.
 func alreadyLandedManualSteps(state RepoState) []string {
-	steps := []string{"cd " + shellQuotePath(state.RepoPath)}
-	if state.RepoPath != "" {
-		// Worktree removal is only valid when this checkout IS a worktree;
-		// git no-ops harmlessly (non-zero exit, no damage) when it isn't one,
-		// so it's safe to always suggest both lines and let the human pick.
-		steps = append(steps, "git worktree remove "+shellQuotePath(state.RepoPath)+"  # if this is a worktree checkout")
+	checkout := shellQuotePath(state.RepoPath)
+	branchRef := "refs/heads/" + state.CurrentBranch
+	upstreamRef := "refs/remotes/origin/" + state.ParentBranch
+	linked := state.LinkedWorktreeMain != ""
+	// Chain every operation so failure cannot fall through to branch deletion.
+	steps := []string{
+		"cd " + checkout + " &&",
+		"if [ \"$(git symbolic-ref -q HEAD)\" != " + shellQuotePath(branchRef) + " ] ||",
+		"   [ \"$(git rev-parse --verify " + shellQuotePath(branchRef) + ")\" != " + shellQuotePath(state.LocalSHA) + " ] ||",
+		"   [ \"$(git rev-parse --verify " + shellQuotePath(upstreamRef) + ")\" != " + shellQuotePath(state.RemoteSHA) + " ]; then",
+		"  printf '%s\\n' 'Checkout, branch tip, or upstream changed. Run gitsync again before cleanup.' >&2",
+		"  false",
+		"fi &&",
 	}
-	steps = append(steps,
-		fmt.Sprintf("git branch -D %s  # safe: content already matches origin/%s", state.CurrentBranch, state.ParentBranch),
+	if state.HasLocalChanges {
+		// Stash can replace an ignored directory with a tracked file.
+		steps = append(steps, ignoredCleanupGuard()...)
+		steps = append(steps,
+			"git stash push --include-untracked -m 'gitsync: already-landed cleanup' &&",
+			"printf '%s\\n' 'Local edits saved by cleanup are in the stash.' &&",
+		)
+	}
+	if linked {
+		// Check again after stashing in case it created ignored files.
+		steps = append(steps, ignoredCleanupGuard()...)
+		steps = append(steps,
+			"cd "+shellQuotePath(state.LinkedWorktreeMain)+" &&",
+			"git worktree remove -- "+checkout+" &&",
+		)
+	} else {
+		steps = append(steps,
+			"git switch --no-overwrite-ignore -- "+shellQuotePath(state.ParentBranch)+" &&",
+			"git merge --ff-only --no-overwrite-ignore "+shellQuotePath(state.RemoteSHA)+" &&",
+		)
+	}
+	// A detached worktree may be rebasing or bisecting this branch. Porcelain
+	// worktree output cannot distinguish that case from an ordinary detach.
+	// Verify both refs under lock before deleting; keep branch config in place.
+	return append(steps,
+		"gitsync_worktrees=$(git worktree list --porcelain) &&",
+		"gitsync_in_use=$(printf '%s\\n' \"$gitsync_worktrees\" | awk -v branch="+shellQuotePath("branch "+branchRef)+
+			" '$0 == branch || $0 == \"detached\" { print \"yes\"; exit }') &&",
+		"if [ -n \"$gitsync_in_use\" ]; then",
+		"  printf '%s\\n' 'Branch is in use or a worktree is detached. Check worktree state before cleanup.' >&2",
+		"  false",
+		"fi &&",
+		"printf '%s\\n' "+shellQuotePath("verify "+upstreamRef+" "+state.RemoteSHA)+" "+
+			shellQuotePath("delete "+branchRef+" "+state.LocalSHA)+" | git update-ref --no-deref --stdin",
 	)
-	return steps
+}
+
+func ignoredCleanupGuard() []string {
+	return []string{
+		"gitsync_ignored=$(git ls-files --others --ignored --exclude-standard) &&",
+		"if [ -n \"$gitsync_ignored\" ]; then",
+		"  printf '%s\\n' 'Checkout has ignored files. Move them to safety before cleanup.' >&2",
+		"  false",
+		"fi &&",
+	}
 }
 
 func withStatus(base RepoResult, s Status) RepoResult {

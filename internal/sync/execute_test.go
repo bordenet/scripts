@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	syncp "gitsync/internal/sync"
@@ -152,12 +153,12 @@ func TestRun_AlreadyLandedSquashMerge(t *testing.T) {
 	}
 	foundDeleteStep := false
 	for _, step := range result.ManualSteps {
-		if step == "git branch -D feature/x  # safe: content already matches origin/main" {
+		if strings.Contains(step, "'delete refs/heads/feature/x ") {
 			foundDeleteStep = true
 		}
 	}
 	if !foundDeleteStep {
-		t.Errorf("expected a 'git branch -D feature/x' cleanup step, got: %v", result.ManualSteps)
+		t.Errorf("expected a guarded deletion of feature/x, got: %v", result.ManualSteps)
 	}
 }
 

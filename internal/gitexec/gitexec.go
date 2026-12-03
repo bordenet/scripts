@@ -588,6 +588,29 @@ func CommonGitDir(ctx context.Context, dir string) string {
 	return resolved
 }
 
+// LinkedWorktreeMain returns a linked checkout's primary worktree path.
+// Empty means the primary checkout itself or unknown; callers must not remove it.
+func LinkedWorktreeMain(ctx context.Context, dir string) string {
+	out, err := run(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	if err != nil || !strings.HasPrefix(out, "worktree ") {
+		return ""
+	}
+	primary := strings.TrimPrefix(strings.SplitN(out, "\x00", 2)[0], "worktree ")
+	current, err := filepath.Abs(dir)
+	if err != nil {
+		return ""
+	}
+	current, err = filepath.EvalSymlinks(current)
+	if err != nil {
+		return ""
+	}
+	resolved, err := filepath.EvalSymlinks(primary)
+	if err != nil || resolved == current {
+		return ""
+	}
+	return primary
+}
+
 // gitDir returns the .git directory path for a repo (handles worktrees where .git is a file).
 // ctx is used for the git subprocess in the worktree/submodule case so it can be cancelled.
 func gitDir(ctx context.Context, dir string) (string, error) {

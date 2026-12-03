@@ -263,11 +263,16 @@ func CollectState(ctx context.Context, repoPath string, flags Flags) RepoState {
 	// `git diff` pair only runs on the uncommon diverged path, not every repo.
 	if state.BranchType == BranchTypeFeature &&
 		state.BaseSHA != "" &&
+		state.LocalSHA != "" &&
+		state.RemoteSHA != "" &&
 		state.LocalSHA != state.RemoteSHA &&
 		state.LocalSHA != state.BaseSHA &&
 		state.RemoteSHA != state.BaseSHA {
 		touched := gitexec.DiffNameOnly(ctx, repoPath, state.BaseSHA, state.LocalSHA)
 		state.SubsumedByRemote = gitexec.DiffEmptyPaths(ctx, repoPath, state.LocalSHA, state.RemoteSHA, touched)
+		if state.SubsumedByRemote {
+			state.LinkedWorktreeMain = gitexec.LinkedWorktreeMain(ctx, repoPath)
+		}
 	}
 
 	return state
