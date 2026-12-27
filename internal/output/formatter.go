@@ -90,6 +90,9 @@ func (f *Formatter) Format(r sync.RepoResult) string {
 	case r.Status == sync.StatusRebased:
 		return fmt.Sprintf("  %s %s (rebased onto %s%s%s)", check, namePad, r.ParentBranch, elapsed, branch)
 
+	case r.Status == sync.StatusPruned:
+		return fmt.Sprintf("  %s %s (pruned stale branch %s; already on %s)", check, namePad, r.CurrentBranch, r.ParentBranch)
+
 	case r.Status == sync.StatusNoOp && r.DetachedAtPublished:
 		return fmt.Sprintf("  %s %s (detached at a commit already on origin)", bullet, namePad)
 

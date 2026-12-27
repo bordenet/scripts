@@ -38,7 +38,8 @@ Parallel git sync across multiple repositories. Thin bash wrapper that builds a 
 | `--no-rebase` | Skip diverged branches instead of rebasing | off |
 | `--no-stash` | Skip repos with local changes instead of stashing | off |
 | `--force-rebase` | Rebase pushed branches (solo use only; warns to force-push) | off |
-| `--verbose` | Show per-repo branch and timing detail | off |
+| `--prune-landed` | Remove local branches (and their linked worktrees) whose content already landed upstream under a different SHA, e.g. after a squash merge | off |
+| `--verbose` | Show per-repo branch and timing detail, and the full manual cleanup commands for landed branches | off |
 | `--concurrency N` | Max parallel repos | min(CPU, 8) |
 | `--fetch-timeout N` | Per-repo fetch timeout in seconds | 30 |
 | `--rebase-timeout N` | Per-repo rebase timeout in seconds | 120 |
@@ -83,6 +84,7 @@ For each repo the binary:
 3. Stashes local changes (unless `--no-stash`)
 4. Fetches the parent branch
 5. Decides: fast-forward, rebase, or skip (based on divergence and flags)
+   - A feature branch whose own changes are already on the parent branch under a different SHA (squash or rebase merge) is reported as `already landed upstream`. A normal run prints a one-line hint; `--verbose` prints the guarded manual cleanup commands; `--prune-landed` runs the cleanup itself. Before it changes anything it checks that the checkout has no edits, no untracked files, and (for a linked worktree) no ignored files; that the branch tip and upstream are still the commits it saw; and that no other worktree has the branch checked out or is detached mid-rebase, merge, bisect, cherry-pick or revert. It then removes the linked worktree (or switches the main checkout to the parent branch and fast-forwards it) and deletes the local branch with `git update-ref`, verifying both refs. It never deletes the remote branch. If a guard stops it, the line says which one and nothing changes.
 6. Executes the sync, then pops the stash
 
 ## See Also

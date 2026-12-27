@@ -40,6 +40,7 @@ Utility scripts for macOS and Linux. Bash 3.2+, ShellCheck-clean.
 --no-rebase        Skip diverged branches instead of rebasing
 --no-stash         Skip repos with local changes instead of stashing
 --force-rebase     Rebase pushed branches (solo use only; warns to force-push)
+--prune-landed     Remove local branches and worktrees already landed upstream (squash merges)
 --verbose          Show per-repo branch and timing detail
 --concurrency N    Max parallel repos (default: min(CPU count, 8))
 --fetch-timeout N  Per-repo fetch timeout in seconds (default: 30)

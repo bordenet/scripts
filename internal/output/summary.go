@@ -16,7 +16,7 @@ import (
 // repositories had unrecoverable issues (Failed, conflicts, manual intervention).
 // The caller owns the exit-code decision; this function never calls os.Exit.
 func ShowSummary(w io.Writer, results []sync.RepoResult, elapsed time.Duration, flags sync.Flags) bool {
-	var updated, rebased, reset, noops, skipped, failed, stashConflict, rebaseConflict, manual []sync.RepoResult
+	var updated, rebased, reset, pruned, noops, skipped, failed, stashConflict, rebaseConflict, manual []sync.RepoResult
 	var forcePushNeeded []sync.RepoResult
 
 	for _, r := range results {
@@ -30,6 +30,8 @@ func ShowSummary(w io.Writer, results []sync.RepoResult, elapsed time.Duration, 
 			if r.ForceRebase {
 				forcePushNeeded = append(forcePushNeeded, r)
 			}
+		case sync.StatusPruned:
+			pruned = append(pruned, r)
 		case sync.StatusNoOp:
 			noops = append(noops, r)
 		case sync.StatusSkipped:
@@ -145,6 +147,7 @@ func ShowSummary(w io.Writer, results []sync.RepoResult, elapsed time.Duration, 
 		printGroup(styleGreen, "✓", "Updated", updated)
 		printGroup(styleGreen, "✓", "Rebased", rebased)
 		printGroup(styleGreen, "✓", "Reset (unrelated history)", reset)
+		printGroup(styleGreen, "✓", "Pruned (already landed upstream)", pruned)
 		printGroup(styleBlue, "•", "Up to date", noops)
 		printSkippedGroup("Skipped", skipped)
 		printGroup(styleYellow, "⚠", "Stash conflicts", stashConflict)
@@ -168,6 +171,13 @@ func ShowSummary(w io.Writer, results []sync.RepoResult, elapsed time.Duration, 
 				names[i] = displayName(r)
 			}
 			parts = append(parts, fmt.Sprintf("%d synced: %s", n, strings.Join(names, ", ")))
+		}
+		if len(pruned) > 0 {
+			names := make([]string, len(pruned))
+			for i, r := range pruned {
+				names[i] = displayName(r)
+			}
+			parts = append(parts, fmt.Sprintf("%d pruned (already landed upstream): %s", len(pruned), strings.Join(names, ", ")))
 		}
 		if len(parts) > 0 {
 			fmt.Fprintf(w, "%s %s\n", styleGreen.Render("✓"), strings.Join(parts, ", "))

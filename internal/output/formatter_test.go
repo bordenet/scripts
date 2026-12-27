@@ -425,3 +425,27 @@ func TestFormat_DetachedAtPublished(t *testing.T) {
 		t.Errorf("ordinary no-op line: %s", got)
 	}
 }
+
+func TestFormat_Pruned(t *testing.T) {
+	r := sync.RepoResult{RepoPath: "/repos/wt", Status: sync.StatusPruned,
+		CurrentBranch: "feature/x", ParentBranch: "main"}
+	got := output.NewFormatter(false, 24).Format(r)
+	if !strings.Contains(got, "✓") || !strings.Contains(got, "pruned stale branch feature/x") {
+		t.Errorf("Pruned format missing expected content: %q", got)
+	}
+}
+
+func TestShowSummary_Pruned_CountsAsSuccess(t *testing.T) {
+	results := []sync.RepoResult{
+		{RepoPath: "/repos/a", Status: sync.StatusNoOp},
+		{RepoPath: "/repos/wt", Status: sync.StatusPruned, CurrentBranch: "feature/x", ParentBranch: "main"},
+	}
+	var buf bytes.Buffer
+	ok := output.ShowSummary(&buf, results, time.Second, sync.Flags{})
+	if !ok {
+		t.Error("a pruned branch must not produce a non-zero exit")
+	}
+	if !strings.Contains(buf.String(), "1 pruned (already landed upstream): wt") {
+		t.Errorf("summary missing pruned line: %q", buf.String())
+	}
+}

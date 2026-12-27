@@ -258,7 +258,9 @@ func makeLandedCleanupRepo(t *testing.T, linked bool) (local, remote, checkout s
 
 func landedCleanupAdvice(t *testing.T, dir string, whatIf bool) string {
 	t.Helper()
-	flags := syncp.Flags{FetchTimeout: 10, RebaseTimeout: 30, Concurrency: 1, WhatIf: whatIf}
+	// Verbose: the full guarded script is only printed with --verbose;
+	// a normal run shows a one-line --prune-landed hint instead.
+	flags := syncp.Flags{FetchTimeout: 10, RebaseTimeout: 30, Concurrency: 1, WhatIf: whatIf, Verbose: true}
 	result := syncp.Run(context.Background(), dir, flags, &syncp.StashRegistry{}, syncp.DefaultSyncer{})
 	if result.SkipReason != syncp.SkipAlreadyLanded {
 		t.Fatalf("expected already-landed skip, got %+v", result)

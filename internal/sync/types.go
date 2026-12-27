@@ -20,6 +20,7 @@ const (
 	StatusRebaseConflict                           // rebase attempted, conflict, rolled back
 	StatusStashConflict                            // stash pop conflicted after successful op
 	StatusManualInterventionRequired               // git state corrupt, human must fix
+	StatusPruned                                   // already-landed branch (and linked worktree) removed by --prune-landed
 )
 
 // SkipReason describes why a repo was skipped.
@@ -203,9 +204,10 @@ type Flags struct {
 	ForceRebase   bool
 	WhatIf        bool
 	Concurrency   int
-	FetchTimeout  int // seconds
-	RebaseTimeout int // seconds
-	SkipRecent    int // seconds; 0 = disabled
+	FetchTimeout  int  // seconds
+	RebaseTimeout int  // seconds
+	SkipRecent    int  // seconds; 0 = disabled
+	PruneLanded   bool // remove already-landed (squash-merged) branches and their linked worktrees
 	Verbose       bool
 	All           bool
 }

@@ -88,7 +88,10 @@ func Execute(ctx context.Context, state RepoState, action Action, flags Flags, r
 				r.ManualSteps = renameManualSteps(state)
 			}
 			if action.SkipReason == SkipAlreadyLanded {
-				r.ManualSteps = alreadyLandedManualSteps(state)
+				r.ManualSteps = landedSteps(state, flags)
+				if flags.PruneLanded {
+					r.ManualSteps = []string{"--prune-landed would remove this stale branch/worktree if its guards pass"}
+				}
 			}
 		case ActionFail:
 			r.Status = StatusFailed
@@ -117,7 +120,33 @@ func Execute(ctx context.Context, state RepoState, action Action, flags Flags, r
 			r.ManualSteps = renameManualSteps(state)
 		}
 		if action.SkipReason == SkipAlreadyLanded {
-			r.ManualSteps = alreadyLandedManualSteps(state)
+			if !flags.PruneLanded {
+				r.ManualSteps = landedSteps(state, flags)
+				return r
+			}
+			timeout := time.Duration(flags.RebaseTimeout) * time.Second
+			if timeout <= 0 {
+				timeout = 120 * time.Second
+			}
+			refused, err := pruneLanded(ctx, state, timeout)
+			switch {
+			case err != nil:
+				f := withStatus(base, StatusFailed)
+				f.FailReason = truncateError("prune failed: "+err.Error(), 300)
+				dir := state.RepoPath
+				if state.LinkedWorktreeMain != "" {
+					dir = state.LinkedWorktreeMain // the worktree may already be gone
+				}
+				f.ManualSteps = []string{"cd " + shellQuotePath(dir) + " && git worktree list && git branch --list " + shellQuotePath(state.CurrentBranch)}
+				return f
+			case refused != "":
+				r.ManualSteps = []string{"not pruned: " + refused}
+				if flags.Verbose {
+					r.ManualSteps = append(r.ManualSteps, alreadyLandedManualSteps(state)...)
+				}
+				return r
+			}
+			return withStatus(base, StatusPruned)
 		}
 		return r
 	case ActionFail:

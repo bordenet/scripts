@@ -350,6 +350,7 @@ func parseFlags() (gosync.Flags, []string) {
 		concurrency   = flag.Int("concurrency", int(math.Min(float64(runtime.NumCPU()), 8)), "max parallel repos")
 		fetchTimeout  = flag.Int("fetch-timeout", 180, "per-attempt fetch timeout in seconds (>=1); total retry budget is 3x")
 		rebaseTimeout = flag.Int("rebase-timeout", 120, "per-repo rebase timeout in seconds")
+		pruneLanded   = flag.Bool("prune-landed", false, "remove local branches (and their linked worktrees) already landed upstream under a different SHA; same guards as the printed cleanup")
 		skipRecent    = flag.Int("skip-recent", 0, "skip repos whose FETCH_HEAD was written within N seconds (0=disabled)")
 		// Deprecated/compat flags — accepted silently, have no effect.
 		_ = flag.Bool("all", false, "")
@@ -399,6 +400,7 @@ func parseFlags() (gosync.Flags, []string) {
 		FetchTimeout:  *fetchTimeout,
 		RebaseTimeout: *rebaseTimeout,
 		SkipRecent:    *skipRecent,
+		PruneLanded:   *pruneLanded,
 	}
 	return f, targetDirs
 }
