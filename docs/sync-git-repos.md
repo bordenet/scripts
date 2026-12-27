@@ -78,6 +78,7 @@ Summary (14s)
 For each repo the binary:
 
 1. Checks for in-progress rebase or merge (skips if found)
+   - A detached HEAD is skipped, with one exception: a clean worktree with no rebase, merge, bisect, cherry-pick or revert under way, whose HEAD is already on an `origin` branch, counts as up to date. Release and review worktrees checked out at a tested commit stay quiet; a detached HEAD with local commits or tracked edits is still reported.
 2. Detects the parent branch (e.g. `main`, `dev`) via `git log --first-parent`
 3. Stashes local changes (unless `--no-stash`)
 4. Fetches the parent branch

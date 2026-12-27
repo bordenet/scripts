@@ -48,6 +48,19 @@ func TestDecide_AllScenarios(t *testing.T) {
 			wantSkipReason: syncp.SkipDetachedHEAD,
 		},
 		{
+			name:       "3a_detached_head_at_published_commit",
+			state:      syncp.RepoState{HasOrigin: true, CurrentBranch: "", DetachedAtPublished: true},
+			flags:      defaultFlags(),
+			wantAction: syncp.ActionNoOp,
+		},
+		{
+			name:           "3b_detached_head_with_local_changes",
+			state:          syncp.RepoState{HasOrigin: true, CurrentBranch: "", HasLocalChanges: true},
+			flags:          defaultFlags(),
+			wantAction:     syncp.ActionSkip,
+			wantSkipReason: syncp.SkipDetachedHEAD,
+		},
+		{
 			name:           "4_conflict_in_progress",
 			state:          syncp.RepoState{HasOrigin: true, CurrentBranch: "main", HasUnmerged: true},
 			flags:          defaultFlags(),
