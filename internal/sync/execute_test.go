@@ -141,7 +141,8 @@ func TestRun_AlreadyLandedSquashMerge(t *testing.T) {
 	writeFile(t, remote, "tracked.txt", "initial\nfeature change\n")
 	mustRun(t, remote, "git", "commit", "-am", "feature: add a line (squashed)")
 
-	flags := syncp.Flags{FetchTimeout: 10, RebaseTimeout: 30, Concurrency: 1}
+	// --verbose prints the full guarded script; a normal run prints a one-line hint.
+	flags := syncp.Flags{FetchTimeout: 10, RebaseTimeout: 30, Concurrency: 1, Verbose: true}
 	registry := &syncp.StashRegistry{}
 	result := syncp.Run(context.Background(), local, flags, registry, syncp.DefaultSyncer{})
 	if result.Status != syncp.StatusSkipped || result.SkipReason != syncp.SkipAlreadyLanded {
@@ -159,6 +160,13 @@ func TestRun_AlreadyLandedSquashMerge(t *testing.T) {
 	}
 	if !foundDeleteStep {
 		t.Errorf("expected a guarded deletion of feature/x, got: %v", result.ManualSteps)
+	}
+
+	// The same checkout, rerun with --prune-landed, cleans itself up.
+	flags.Verbose, flags.PruneLanded = false, true
+	result = syncp.Run(context.Background(), local, flags, registry, syncp.DefaultSyncer{})
+	if result.Status != syncp.StatusPruned {
+		t.Fatalf("expected Pruned on rerun with --prune-landed, got %+v", result)
 	}
 }
 

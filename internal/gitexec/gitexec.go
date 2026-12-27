@@ -16,7 +16,15 @@ import (
 // run executes a git command in dir with the given args.
 // Returns stdout as string (trimmed), or error.
 func run(ctx context.Context, dir string, args ...string) (string, error) {
+	return runInput(ctx, dir, "", args...)
+}
+
+// runInput is run with stdin set to input (empty input means no stdin).
+func runInput(ctx context.Context, dir, input string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
+	if input != "" {
+		cmd.Stdin = strings.NewReader(input)
+	}
 	cmd.WaitDelay = 5 * time.Second // force-close pipes if child procs outlive the cancelled context
 	cmd.Dir = dir
 	cmd.Env = append(os.Environ(),
@@ -660,4 +668,78 @@ func gitDir(ctx context.Context, dir string) (string, error) {
 		gd = filepath.Join(dir, gd)
 	}
 	return gd, nil
+}
+
+// Run executes an arbitrary git command in dir and returns trimmed stdout.
+// Used by the --prune-landed cleanup, which needs a handful of one-off
+// commands (symbolic-ref, worktree remove, switch) that don't merit their
+// own wrappers.
+func Run(ctx context.Context, dir string, args ...string) (string, error) {
+	return run(ctx, dir, args...)
+}
+
+// RunInput is Run with input fed to git on stdin (e.g. update-ref --stdin).
+func RunInput(ctx context.Context, dir, input string, args ...string) (string, error) {
+	return runInput(ctx, dir, input, args...)
+}
+
+// Worktree is one entry of `git worktree list --porcelain`.
+type Worktree struct {
+	Path     string
+	Branch   string // full ref, e.g. refs/heads/feature/x; empty when detached or bare
+	Detached bool
+	Bare     bool
+}
+
+// Worktrees lists every worktree of the repository containing dir.
+func Worktrees(ctx context.Context, dir string) ([]Worktree, error) {
+	out, err := run(ctx, dir, "worktree", "list", "--porcelain", "-z")
+	if err != nil {
+		return nil, err
+	}
+	var list []Worktree
+	var cur *Worktree
+	for _, field := range strings.Split(out, "\x00") {
+		switch {
+		case strings.HasPrefix(field, "worktree "):
+			list = append(list, Worktree{Path: strings.TrimPrefix(field, "worktree ")})
+			cur = &list[len(list)-1]
+		case cur == nil:
+			continue
+		case strings.HasPrefix(field, "branch "):
+			cur.Branch = strings.TrimPrefix(field, "branch ")
+		case field == "detached":
+			cur.Detached = true
+		case field == "bare":
+			cur.Bare = true
+		}
+	}
+	if len(list) == 0 {
+		return nil, fmt.Errorf("git worktree list returned no entries")
+	}
+	return list, nil
+}
+
+// SamePath reports whether a and b name the same directory after resolving
+// symlinks. Any resolution error reports false.
+func SamePath(a, b string) bool {
+	ra, err := filepath.EvalSymlinks(a)
+	if err != nil {
+		return false
+	}
+	rb, err := filepath.EvalSymlinks(b)
+	if err != nil {
+		return false
+	}
+	return ra == rb
+}
+
+// OperationInProgress reports whether the checkout at dir is part-way through
+// a rebase, merge, bisect, cherry-pick or revert. A missing or unreadable
+// checkout reports true, so callers treat it as busy.
+func OperationInProgress(ctx context.Context, dir string) bool {
+	if _, err := os.Stat(dir); err != nil {
+		return true
+	}
+	return HasRebaseHead(ctx, dir) || HasMergeHead(ctx, dir) || HasOtherOperationInProgress(ctx, dir)
 }
