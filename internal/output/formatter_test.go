@@ -411,3 +411,17 @@ func TestFormat_EmptyManualStepsNoTrailingNewline(t *testing.T) {
 		t.Errorf("unexpected newline in compact result line: %q", got)
 	}
 }
+
+// TestFormat_DetachedAtPublished says why a detached HEAD counted as a no-op,
+// and an ordinary no-op keeps its usual wording.
+func TestFormat_DetachedAtPublished(t *testing.T) {
+	f := output.NewFormatter(true, 40)
+	got := f.Format(sync.RepoResult{RepoPath: "/x", DisplayName: "x", Status: sync.StatusNoOp, DetachedAtPublished: true})
+	if !strings.Contains(got, "(detached at a commit already on origin)") {
+		t.Errorf("detached no-op line: %s", got)
+	}
+	got = f.Format(sync.RepoResult{RepoPath: "/y", DisplayName: "y", Status: sync.StatusNoOp})
+	if !strings.Contains(got, "(up to date)") {
+		t.Errorf("ordinary no-op line: %s", got)
+	}
+}

@@ -105,12 +105,19 @@ type RepoState struct {
 	RemoteSHA          string // origin/<parent> AFTER fetch; "" if not found
 	BaseSHA            string // merge-base HEAD origin/<parent>; "" if no common ancestor
 	HasLocalChanges    bool
-	HasUnmerged        bool // true if git ls-files --unmerged has output
-	HasRebaseHead      bool // true if .git/REBASE_HEAD exists
-	HasMergeHead       bool // true if .git/MERGE_HEAD exists
-	IsShallow          bool
-	HasSubmodules      bool // .gitmodules file exists in repo root
-	IsPushed           bool // refs/remotes/origin/<CurrentBranch> exists locally (Feature only)
+	// DetachedAtPublished is true only for a detached HEAD that is safe to leave
+	// alone: no tracked changes, no conflict or in-progress rebase, merge,
+	// bisect, cherry-pick or revert, and HEAD already reachable from an origin
+	// remote-tracking ref. Typical case: a throwaway release or review worktree
+	// checked out at a tested commit. Decide reports it as a no-op rather than
+	// a skip, because nothing there can be synced or lost.
+	DetachedAtPublished bool
+	HasUnmerged         bool // true if git ls-files --unmerged has output
+	HasRebaseHead       bool // true if .git/REBASE_HEAD exists
+	HasMergeHead        bool // true if .git/MERGE_HEAD exists
+	IsShallow           bool
+	HasSubmodules       bool // .gitmodules file exists in repo root
+	IsPushed            bool // refs/remotes/origin/<CurrentBranch> exists locally (Feature only)
 	// SubsumedByRemote is true when a Feature branch's own changes (the diff
 	// between BaseSHA and LocalSHA) already exist, file-for-file, in RemoteSHA.
 	// This catches squash-merged/rebase-merged branches: the MR landed under a
@@ -180,6 +187,9 @@ type RepoResult struct {
 	WhatIfAction  string // non-empty when --what-if
 	ElapsedMs     int64
 	ManualSteps   []string // actionable recovery instructions
+	// DetachedAtPublished mirrors RepoState.DetachedAtPublished so the
+	// formatter can say why a detached HEAD counts as a no-op.
+	DetachedAtPublished bool
 	// FetchKind / FetchLastError are propagated from RepoState by Execute()
 	// so the formatter can render per-kind remediation hints.
 	FetchKind      FetchKind

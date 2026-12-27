@@ -154,6 +154,35 @@ func HasMergeHead(ctx context.Context, dir string) bool {
 	return err == nil
 }
 
+// HasOtherOperationInProgress returns true if git is part-way through an
+// operation that leaves HEAD detached on purpose: an interactive or merge-backend
+// rebase between stops (rebase-merge/, rebase-apply/), a bisect, or a
+// cherry-pick/revert sequence. REBASE_HEAD and MERGE_HEAD are checked separately
+// by HasRebaseHead and HasMergeHead. Any error reading the git dir reports true,
+// so callers treat an unreadable state as busy rather than idle.
+func HasOtherOperationInProgress(ctx context.Context, dir string) bool {
+	gd, err := gitDir(ctx, dir)
+	if err != nil {
+		return true
+	}
+	for _, name := range []string{"rebase-merge", "rebase-apply", "BISECT_LOG", "CHERRY_PICK_HEAD", "REVERT_HEAD", "sequencer"} {
+		if _, err := os.Stat(filepath.Join(gd, name)); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// HeadOnRemote returns true if HEAD is reachable from at least one local
+// remote-tracking ref of the named remote (refs/remotes/<remote>/*). Local only,
+// no network: it answers "has this commit already been published", not "is the
+// remote still at it".
+func HeadOnRemote(ctx context.Context, dir, remote string) bool {
+	out, err := run(ctx, dir, "for-each-ref", "--contains", "HEAD", "--count=1",
+		"--format=%(refname)", "refs/remotes/"+remote+"/")
+	return err == nil && out != ""
+}
+
 // IsShallow returns true if the repo is a shallow clone.
 func IsShallow(ctx context.Context, dir string) bool {
 	out, _ := run(ctx, dir, "rev-parse", "--is-shallow-repository")

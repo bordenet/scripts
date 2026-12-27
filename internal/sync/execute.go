@@ -47,6 +47,8 @@ func Execute(ctx context.Context, state RepoState, action Action, flags Flags, r
 		BranchType:     state.BranchType,
 		FetchKind:      state.FetchKind,
 		FetchLastError: state.FetchLastError,
+
+		DetachedAtPublished: state.DetachedAtPublished,
 	}
 
 	// --what-if: return description, no writes.
@@ -340,6 +342,9 @@ func withStatus(base RepoResult, s Status) RepoResult {
 func describeAction(action Action, state RepoState) string {
 	switch action.Type {
 	case ActionNoOp:
+		if state.DetachedAtPublished {
+			return "detached at a commit already on origin; nothing to sync"
+		}
 		return "already up to date"
 	case ActionFastForward:
 		return fmt.Sprintf("would fast-forward %s from origin/%s", state.CurrentBranch, state.ParentBranch)

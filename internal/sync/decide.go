@@ -22,6 +22,12 @@ func Decide(state RepoState, flags Flags) Action {
 		return skip(SkipNoRemote)
 	}
 	if state.CurrentBranch == "" {
+		// A clean, idle detached HEAD at a commit origin already has (e.g. a
+		// release worktree) has nothing to sync and nothing to lose: no-op.
+		// Anything else detached still needs a human look.
+		if state.DetachedAtPublished {
+			return noop()
+		}
 		return skip(SkipDetachedHEAD)
 	}
 	if state.HasUnmerged {

@@ -159,6 +159,14 @@ func CollectState(ctx context.Context, repoPath string, flags Flags) RepoState {
 	// 9. Local changes
 	state.HasLocalChanges = gitexec.HasLocalChanges(ctx, repoPath)
 
+	// 9a. Detached HEAD with nothing at risk (clean, idle, already published)?
+	if state.CurrentBranch == "" {
+		state.DetachedAtPublished = !state.HasLocalChanges && !state.HasUnmerged &&
+			!state.HasRebaseHead && !state.HasMergeHead &&
+			!gitexec.HasOtherOperationInProgress(ctx, repoPath) &&
+			gitexec.HeadOnRemote(ctx, repoPath, "origin")
+	}
+
 	// 10. Default branch (local, no network)
 	state.DefaultBranch = gitexec.DefaultBranch(ctx, repoPath)
 
